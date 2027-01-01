@@ -17,4 +17,5 @@ run xray               python3 "$S/artha-xray/scripts/overlap.py" "$S/artha-xray
 run tax-gains          python3 "$S/artha-tax/scripts/tax.py" gains "$S/artha-tax/lots.example.json" --slab 30
 run tax-harvest        python3 "$S/artha-tax/scripts/tax.py" harvest "$S/artha-tax/lots.example.json"
 run ledger             python3 "$S/artha-ledger/scripts/parse.py" "$S/artha-ledger/alerts.example.json"
+if python3 "$S/artha-ticker/scripts/prices.py" market --date 2027-01-26T11:00 | grep -q "Republic Day"; then echo "ok    ticker-2027-holidays"; else echo "FAIL  ticker-2027-holidays"; fail=1; fi
 rm -rf "$W"; exit $fail

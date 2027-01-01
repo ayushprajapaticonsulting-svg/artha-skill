@@ -2,6 +2,11 @@
 
 All notable changes are listed here. Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
+## [Unreleased]
+
+### Added
+- `artha-ticker`: NSE trading holidays and the Muhurat session date for 2027, from NSE circular NSE/CMTR/78111 (22 Dec 2026)
+
 ## [0.1.3] - 2026-11-09
 
 ### Added
