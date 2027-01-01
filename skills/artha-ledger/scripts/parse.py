@@ -15,6 +15,16 @@ CARD = r"(?:ending|xx|\*\*|card no\.?\s*x+)\s*(\d{4})"
 SKIP = re.compile(r"\b(otp|one time password|statement is ready|payment (?:of .* )?received|credited to your|thank you for your payment|e-mandate registration|declined)\b", re.I)
 REFUND = re.compile(r"\b(refund|reversed|reversal|credited back)\b", re.I)
 VPA = re.compile(r"[\w.\-]+@[a-z]+", re.I)   # UPI IDs: never stored
+HIDDEN = "Account payment (payee hidden)"    # account debit whose payee could be a person
+
+def known_merchant(name, cats):
+    """True if a whole word or phrase of the name is a category keyword ("SWIGGY", not "Viola" for "ola")."""
+    return any(re.search(rf"\b{re.escape(k.strip())}\b", name, re.I) for kws in cats.values() for k in kws)
+
+def same_payee(a, b):
+    """Could two alerts of equal amount, date and source be one payment? Yes unless both name clearly different payees."""
+    if not a or not b or ("@" in a) != ("@" in b): return True
+    return a.startswith(b) or b.startswith(a)
 
 def bank_of(t):
     for b in ["HDFC", "ICICI", "SBI", "Axis", "Kotak", "American Express", "IndusInd", "Yes Bank", "IDFC", "AU "]:
@@ -27,25 +37,28 @@ def parse_one(a, cats):
     m = re.search(AMT, text, re.I)
     if not m: return None, "no amount"
     amount = float(m.group(1).replace(",", ""))
-    merchant = None
+    merchant, at = None, False
     for pat in MERCHANT:
         mm = re.search(pat, text, re.I)
         if mm:
-            merchant = mm.group(1).strip(" .,:-"); break
+            merchant = mm.group(1).strip(" .,:-"); at = pat.startswith(r"\bat"); break
     card = re.search(CARD, text, re.I); bank = bank_of(text)
     kind = "card" if re.search(r"credit card|card ending|card xx", text, re.I) else "account/upi"
     to_vpa = bool(merchant and VPA.search(merchant)) or bool(re.search(r"to vpa", text, re.I))
-    person = to_vpa and kind != "card"            # account → VPA: most likely a person; never keep the name
-    if to_vpa or not merchant:
+    p2a = bool(merchant and re.search(r"\bP2A\b", merchant, re.I))      # UPI person-to-account
+    person = (to_vpa or p2a) and kind != "card"   # account → VPA: most likely a person; never keep the name
+    if to_vpa or person or not merchant:
         label = "UPI/transfer to a person" if person else ("UPI payment (merchant not named)" if to_vpa else "Unknown merchant")
         cat = "Transfers" if person else "Uncategorised"
+    elif kind != "card" and not at and not re.search(r"\bP2M\b", merchant, re.I) and not known_merchant(merchant, cats):
+        label, cat = HIDDEN, "Uncategorised"      # may be a person: count the money, hide the name
     else:
         label = re.sub(r"\s{2,}", " ", merchant)[:40].title()
         low = f" {merchant.lower()} "
         cat = next((c for c, kws in cats.items() if any(k in low for k in kws)), "Other")
     return {"id": a.get("id"), "date": a["date"], "amount": amount, "merchant": label, "category": cat,
             "source": f"{bank} {'card' if kind == 'card' else 'account'}" + (f" ••{card.group(1)}" if card and kind == "card" else ""),
-            "refund": bool(REFUND.search(text))}, None
+            "refund": bool(REFUND.search(text)), "payee": (merchant or "").lower()}, None   # payee: matching only, never output
 
 def main():
     p = argparse.ArgumentParser(description="Categorise Indian card/UPI alert emails into spend.")
@@ -54,18 +67,18 @@ def main():
     p.add_argument("--include-transfers", action="store_true", help="count person-to-person transfers in totals")
     p.add_argument("--out"); p.add_argument("--json", action="store_true"); a = p.parse_args()
     cats = json.load(open(a.categories)); alerts = json.load(open(a.alerts))
-    txns, issues, seen = [], [], set()
+    txns, issues, seen = [], [], defaultdict(list)
     for al in alerts:
         t, why = parse_one(al, cats)
         if not t: issues.append({"id": al.get("id"), "why": why}); continue
-        k = (t["amount"], t["date"], t["source"])
-        if k in seen: issues.append({"id": al.get("id"), "why": "duplicate alert"}); continue
-        seen.add(k); txns.append(t)
+        k, payee = (t["amount"], t["date"], t["source"], t["refund"]), t.pop("payee")
+        if any(same_payee(payee, x) for x in seen[k]): issues.append({"id": al.get("id"), "why": "duplicate alert"}); continue
+        seen[k].append(payee); txns.append(t)
     spend = [t for t in txns if not t["refund"] and (a.include_transfers or t["category"] != "Transfers") and (not a.cards_only or "card" in t["source"])]
     refunds = [t for t in txns if t["refund"]]
     tot = sum(t["amount"] for t in spend) - sum(t["amount"] for t in refunds)
     by = lambda key: sorted(((k, sum(t["amount"] for t in spend if t[key] == k), sum(1 for t in spend if t[key] == k)) for k in {t[key] for t in spend}), key=lambda r: -r[1])
-    merch = [r for r in by("merchant") if r[0] not in ("UPI/transfer to a person", "Unknown merchant", "UPI payment (merchant not named)")][:8]
+    merch = [r for r in by("merchant") if r[0] not in ("UPI/transfer to a person", "Unknown merchant", "UPI payment (merchant not named)", HIDDEN)][:8]
     out = {"period": a.period or (f"{min(t['date'] for t in spend)} to {max(t['date'] for t in spend)}" if spend else ""),
            "total": round(tot), "txns": len(spend),
            "categories": [{"name": k, "amount": round(v), "count": n} for k, v, n in by("category")],
