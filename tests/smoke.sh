@@ -17,4 +17,12 @@ run xray               python3 "$S/artha-xray/scripts/overlap.py" "$S/artha-xray
 run tax-gains          python3 "$S/artha-tax/scripts/tax.py" gains "$S/artha-tax/lots.example.json" --slab 30
 run tax-harvest        python3 "$S/artha-tax/scripts/tax.py" harvest "$S/artha-tax/lots.example.json"
 run ledger             python3 "$S/artha-ledger/scripts/parse.py" "$S/artha-ledger/alerts.example.json"
+cat > "$W/alerts.json" <<'JSON'
+[{"id":"n1","date":"2026-10-02","subject":"ICICI Bank alert","text":"Rs 900 debited from your account XX4321 to Sample Person on 02-Oct-26."},
+ {"id":"n2","date":"2026-10-03","subject":"Axis Bank alert","text":"INR 700 debited from A/c no. XX9999. Info: UPI/P2A/123456789012/SAMPLE PERSON"},
+ {"id":"n3","date":"2026-10-04","subject":"HDFC Bank alert","text":"Rs 250 spent on credit card ending 1111 at CAFE ONE on 04-10-26."},
+ {"id":"n4","date":"2026-10-04","subject":"HDFC Bank alert","text":"Rs 250 spent on credit card ending 1111 at CAFE TWO on 04-10-26."},
+ {"id":"n5","date":"2026-10-04","subject":"HDFC Bank alert","text":"Rs 250 spent on credit card ending 1111 at CAFE TWO on 04-10-26."}]
+JSON
+if python3 "$S/artha-ledger/scripts/parse.py" "$W/alerts.json" --json | python3 -c "import json,sys; s=sys.stdin.read(); o=json.loads(s); assert 'person' not in s.lower().replace('to a person',''), 'payee name leaked'; assert (o['total'], o['txns'], o['transfers_excluded']) == (1400, 3, 700), o"; then echo "ok    ledger-privacy-and-duplicates"; else echo "FAIL  ledger-privacy-and-duplicates"; fail=1; fi
 rm -rf "$W"; exit $fail

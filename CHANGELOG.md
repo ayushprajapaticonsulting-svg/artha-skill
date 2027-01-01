@@ -2,6 +2,12 @@
 
 All notable changes are listed here. Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
+## [Unreleased]
+
+### Fixed
+- `artha-ledger`: a payee named in an account alert without a UPI ID is no longer shown. Account debits keep a name only when it matches a `categories.json` keyword or the alert marks a merchant payment
+- `artha-ledger`: two purchases of the same amount on the same day and card at different merchants are no longer merged as duplicates
+
 ## [0.1.3] - 2026-11-09
 
 ### Added

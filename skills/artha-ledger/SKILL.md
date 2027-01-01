@@ -30,10 +30,14 @@ transfers_excluded, coverage, unparsed[]`. This matches a dashboard's `spend` bl
 
 - **Skipped:** OTPs, statements, payment-received and credit messages, declines.
 - **Refunds and reversals** are netted off the total.
-- **Duplicates** (same amount, date and card) are counted once. Banks often send two alerts.
+- **Duplicates** (same amount, date, card and payee) are counted once. Banks often send two alerts.
+  Different merchants are kept apart. Two real purchases at the same merchant for the same amount
+  on one day still count once: check `unparsed` for "duplicate alert" if a total looks low.
 - **Privacy:** UPI IDs and names of people paid are never output. Account → UPI-ID debits
   become "UPI/transfer to a person" and are excluded from spend unless
-  `--include-transfers` is passed. Cards show only their last 4 digits.
+  `--include-transfers` is passed. Account debits that name a payee without a UPI ID show
+  "Account payment (payee hidden)" unless the name matches a `categories.json` keyword; they
+  still count as spend. Cards show only their last 4 digits.
 - **Categories** come from `categories.json` (keyword → category). Edit it, don't hard-code.
   Anything unmatched goes to "Other". If "Other" exceeds 15%, add keywords and rerun.
 
