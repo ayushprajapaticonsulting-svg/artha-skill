@@ -2,6 +2,11 @@
 
 All notable changes are listed here. Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
+## [Unreleased]
+
+### Fixed
+- `artha-tax`: ELSS unlock dates and "long-term from" dates were up to 3 days early for lots bought on the 29th, 30th or 31st
+
 ## [0.1.3] - 2026-11-09
 
 ### Added
