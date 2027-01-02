@@ -5,6 +5,7 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 ## [Unreleased]
 
 ### Fixed
+- `artha-tax`: ELSS unlock dates and "long-term from" dates were up to 3 days early for lots bought on the 29th, 30th or 31st
 - `artha-ledger`: a payee named in an account alert without a UPI ID is no longer shown. Account debits keep a name only when it matches a `categories.json` keyword or the alert marks a merchant payment
 - `artha-ledger`: two purchases of the same amount on the same day and card at different merchants are no longer merged as duplicates
 

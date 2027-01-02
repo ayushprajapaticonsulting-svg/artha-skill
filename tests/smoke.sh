@@ -17,6 +17,8 @@ run xray               python3 "$S/artha-xray/scripts/overlap.py" "$S/artha-xray
 run tax-gains          python3 "$S/artha-tax/scripts/tax.py" gains "$S/artha-tax/lots.example.json" --slab 30
 run tax-harvest        python3 "$S/artha-tax/scripts/tax.py" harvest "$S/artha-tax/lots.example.json"
 run ledger             python3 "$S/artha-ledger/scripts/parse.py" "$S/artha-ledger/alerts.example.json"
+echo '[{"asset":"Sample ELSS Fund","type":"elss","buy_date":"2023-12-31","units":1,"buy_price":10,"current_price":20}]' > "$W/lots.json"
+if python3 "$S/artha-tax/scripts/tax.py" lockin "$W/lots.json" --as-of 2026-12-30 | grep -q "locked until 2026-12-31"; then echo "ok    tax-month-end-lockin"; else echo "FAIL  tax-month-end-lockin"; fail=1; fi
 cat > "$W/alerts.json" <<'JSON'
 [{"id":"n1","date":"2026-10-02","subject":"ICICI Bank alert","text":"Rs 900 debited from your account XX4321 to Sample Person on 02-Oct-26."},
  {"id":"n2","date":"2026-10-03","subject":"Axis Bank alert","text":"INR 700 debited from A/c no. XX9999. Info: UPI/P2A/123456789012/SAMPLE PERSON"},

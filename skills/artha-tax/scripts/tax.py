@@ -5,7 +5,7 @@ harvesting for an Indian resident's mutual funds, shares and foreign shares.
 Rules encoded for FY 2026-27 (verified Nov 2026; see SKILL.md). Standard library only.
 This is an estimate for planning, not a tax computation for filing.
 """
-import argparse, datetime as dt, json, sys
+import argparse, calendar, datetime as dt, json, sys
 
 EXEMPTION_112A = 125000      # yearly LTCG exemption, equity-oriented only, shared across all sales
 CESS = 0.04
@@ -29,6 +29,11 @@ def months_between(a, b):
     m = (b.year - a.year) * 12 + (b.month - a.month)
     return m if b.day >= a.day else m - 1
 
+def add_months(day, n):
+    """Same day n months later, or that month's last day if it has no such day."""
+    y, m = divmod(day.year * 12 + day.month - 1 + n, 12)
+    return dt.date(y, m + 1, min(day.day, calendar.monthrange(y, m + 1)[1]))
+
 def fy_of(day):
     y = day.year if day.month >= 4 else day.year - 1
     return f"FY{y}-{str(y + 1)[-2:]}"
@@ -43,10 +48,11 @@ def classify(lot, sell_date):
     lt = held >= months and (sell_date - buy).days > months * 30   # "more than" 12/24 months
     out = {"term": "LT" if lt else "ST", "rate": lt_rate if lt else st_rate, "exempt": exempt and lt, "held_months": held}
     if t == "elss":
-        unlock = dt.date(buy.year + 3, buy.month, min(buy.day, 28))
+        unlock = add_months(buy, 36)
+        if unlock.day < buy.day: unlock += dt.timedelta(days=1)   # bought 29 Feb: three full years end on 1 Mar
         if sell_date < unlock: out["locked_until"] = unlock.isoformat()
     if not lt:
-        nd = dt.date(buy.year + (buy.month + months - 1) // 12, (buy.month + months - 1) % 12 + 1, min(buy.day, 28)) + dt.timedelta(days=1)
+        nd = add_months(buy, months) + dt.timedelta(days=1)
         out["long_term_from"] = nd.isoformat()
     return out
 
